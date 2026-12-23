@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <meta name="description" content="Sistem inventaris sederhana dengan sinkronisasi cloud.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>StokKita — Inventory</title>
+</head>
+<body>
+  <div id="authView" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand-mark">SK</div>
+      <p class="eyebrow">INVENTORY MANAGEMENT</p>
+      <h1>StokKita</h1>
+      <p class="muted">Kelola produk, stok masuk, stok keluar, dan restock dari satu tempat.</p>
+      <div class="field"><label for="email">Email admin</label><input id="email" type="email" autocomplete="username" placeholder="admin@email.com"></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Minimal 8 karakter"></div>
+      <div class="auth-actions">
+        <button id="loginBtn" class="btn primary">Masuk</button>
+        <button id="signupBtn" class="btn secondary">Buat akun admin</button>
+      </div>
+      <p id="authMessage" class="message"></p>
+      <p class="tiny muted">Akun dibuat pada proyek cloud milikmu. Jangan bagikan password atau kunci rahasia.</p>
+    </div>
+  </div>
+
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark small">SK</div><div><b>StokKita</b><small>Inventory</small></div></div>
+      <nav>
+        <button class="nav-item active" data-page="dashboard"><span>▦</span> Dashboard</button>
+        <button class="nav-item" data-page="products"><span>▤</span> Data Produk</button>
+        <button class="nav-item" data-page="movement"><span>⇄</span> Stok Masuk/Keluar</button>
+        <button class="nav-item" data-page="history"><span>◷</span> Riwayat Stok</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="cloud-dot"></span><span id="connectionLabel">Menghubungkan...</span>
+        <button id="logoutBtn" class="logout">Keluar ↗</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow">RUANG KERJA ADMIN</p><h2 id="pageTitle">Dashboard</h2></div>
+        <div class="top-actions"><span id="adminEmail" class="muted"></span><button id="addProductTop" class="btn primary">＋ Produk</button></div>
+      </header>
+
+      <section id="dashboardPage" class="page">
+        <div class="welcome"><div><h3>Ringkasan inventaris</h3><p>Berikut kondisi persediaan barang saat ini.</p></div><span class="date-pill" id="todayLabel"></span></div>
+        <div class="stats">
+          <article class="stat-card"><span>Total jenis produk</span><strong id="totalProducts">0</strong><small>SKU terdaftar</small></article>
+          <article class="stat-card"><span>Total unit stok</span><strong id="totalUnits">0</strong><small>Seluruh produk</small></article>
+          <article class="stat-card warning"><span>Stok menipis</span><strong id="lowStock">0</strong><small>Perlu diperiksa</small></article>
+          <article class="stat-card"><span>Stok kosong</span><strong id="outStock">0</strong><small>Produk habis</small></article>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Perlu restock</h3><p>Produk dengan stok sama dengan atau di bawah batas minimum.</p></div><button class="text-btn" data-goto="products">Lihat semua →</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Produk</th><th>SKU</th><th>Stok</th><th>Minimum</th><th>Status</th></tr></thead><tbody id="lowStockRows"><tr><td colspan="5" class="empty">Belum ada data produk.</td></tr></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Aktivitas terbaru</h3><p>Transaksi stok terakhir.</p></div><button class="text-btn" data-goto="history">Buka riwayat →</button></div>
+          <div id="recentActivity" class="activity-list"><p class="empty">Belum ada transaksi.</p></div>
+        </div>
+      </section>
+
+      <section id="productsPage" class="page hidden">
+        <div class="toolbar"><div><input id="productSearch" class="search" placeholder="Cari nama, SKU, atau barcode..."></div><div class="toolbar-actions"><button id="exportBtn" class="btn secondary">Ekspor CSV</button><button id="addProductBtn" class="btn primary">＋ Tambah produk</button></div></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Produk</th><th>SKU</th><th>Barcode</th><th>Stok</th><th>Min.</th><th>Harga jual</th><th>Aksi</th></tr></thead><tbody id="productRows"><tr><td colspan="7" class="empty">Belum ada produk.</td></tr></tbody></table></div></div>
+      </section>
+
+      <section id="movementPage" class="page hidden">
+        <div class="two-col">
+          <div class="panel form-panel">
+            <div class="panel-head"><div><h3>Catat pergerakan stok</h3><p>Setiap transaksi akan memperbarui stok secara otomatis.</p></div></div>
+            <form id="movementForm">
+              <div class="field"><label>Jenis transaksi</label><div class="segmented"><label><input type="radio" name="kind" value="in" checked><span>＋ Stok masuk</span></label><label><input type="radio" name="kind" value="out"><span>− Stok keluar</span></label></div></div>
+              <div class="field"><label for="movementProduct">Produk</label><select id="movementProduct" required><option value="">Pilih produk</option></select></div>
+              <div class="field"><label for="movementQty">Jumlah</label><input id="movementQty" type="number" min="1" step="1" required placeholder="Contoh: 10"></div>
+              <div class="field"><label for="movementNote">Catatan (opsional)</label><input id="movementNote" maxlength="180" placeholder="Contoh: Restock dari supplier A"></div>
+              <button class="btn primary full" type="submit">Simpan transaksi</button>
+              <p id="movementMessage" class="message"></p>
+            </form>
+          </div>
+          <div class="panel form-panel">
+            <div class="panel-head"><div><h3>Scan barcode</h3><p>Pindai barcode produk menggunakan kamera perangkat.</p></div></div>
+            <div class="scanner-box"><video id="scannerVideo" playsinline></video><div id="scannerPlaceholder">Kamera belum aktif</div></div>
+            <div class="scanner-actions"><button id="startScan" class="btn secondary">Aktifkan kamera</button><button id="stopScan" class="btn ghost" disabled>Hentikan</button></div>
+            <p id="scanMessage" class="message"></p>
+            <p class="tiny muted">Pemindaian membutuhkan izin kamera dan koneksi HTTPS. Jika kamera tidak tersedia, pilih produk dari daftar.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="historyPage" class="page hidden">
+        <div class="toolbar"><div><input id="historySearch" class="search" placeholder="Cari produk, SKU, atau catatan..."></div><button id="historyExport" class="btn secondary">Ekspor riwayat CSV</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Produk</th><th>SKU</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody id="historyRows"><tr><td colspan="6" class="empty">Belum ada transaksi.</td></tr></tbody></table></div></div>
+      </section>
+      <footer>StokKita · Data tersimpan di cloud Supabase milik admin.</footer>
+    </main>
+  </div>
+
+  <dialog id="productDialog">
+    <form id="productForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">KATALOG INVENTARIS</p><h3 id="dialogTitle">Tambah produk</h3></div><button type="button" class="icon-btn" id="closeDialog">✕</button></div>
+      <input id="editProductId" type="hidden">
+      <div class="form-grid">
+        <div class="field span-2"><label for="pName">Nama produk *</label><input id="pName" required maxlength="100" placeholder="Contoh: Tasbih Digital Hitam"></div>
+        <div class="field"><label for="pSku">Kode SKU</label><input id="pSku" placeholder="Otomatis jika kosong"></div>
+        <div class="field"><label for="pBarcode">Nomor barcode</label><input id="pBarcode" placeholder="Boleh dikosongkan"></div>
+        <div class="field"><label for="pCategory">Kategori</label><input id="pCategory" maxlength="60" placeholder="Aksesori"></div>
+        <div class="field"><label for="pUnit">Satuan</label><input id="pUnit" maxlength="20" value="pcs"></div>
+        <div class="field"><label for="pStock">Stok awal</label><input id="pStock" type="number" min="0" step="1" value="0"></div>
+        <div class="field"><label for="pMin">Batas stok minimum</label><input id="pMin" type="number" min="0" step="1" value="5"></div>
+        <div class="field"><label for="pCost">Harga modal (Rp)</label><input id="pCost" type="number" min="0" step="1" value="0"></div>
+        <div class="field"><label for="pPrice">Harga jual (Rp)</label><input id="pPrice" type="number" min="0" step="1" value="0"></div>
+      </div>
+      <div class="barcode-preview"><div><span class="tiny muted">Pratinjau barcode (setelah disimpan)</span><svg id="barcodePreview"></svg></div><button type="button" id="printBarcode" class="btn secondary" disabled>Cetak label</button></div>
+      <p id="productMessage" class="message"></p>
+      <div class="dialog-actions"><button type="button" id="cancelProduct" class="btn ghost">Batal</button><button type="submit" class="btn primary">Simpan produk</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/index.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  </script>
+</body>
+</html>
